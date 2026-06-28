@@ -1023,7 +1023,29 @@
               <input class="file-input" id="clientDocuments" type="file" multiple />
               <div class="muted-note">Document tagging available after upload.</div>
             </div>
-
+<div>
+  <div class="form-section-title"><i class="fa-solid fa-list-check" style="font-size:0.75rem;"></i> Services Provided</div>
+  <div class="staff-checkbox-wrap" id="addClientServicesList">
+    <label class="staff-checkbox-item">
+      <input type="checkbox" class="service-checkbox" value="gstr1" checked> GSTR-1
+    </label>
+    <label class="staff-checkbox-item">
+      <input type="checkbox" class="service-checkbox" value="gstr3b" checked> GSTR-3B
+    </label>
+    <label class="staff-checkbox-item">
+      <input type="checkbox" class="service-checkbox" value="tdsChallan"> TDS Challan
+    </label>
+    <label class="staff-checkbox-item">
+      <input type="checkbox" class="service-checkbox" value="tdsFiling"> TDS Filing
+    </label>
+    <label class="staff-checkbox-item">
+      <input type="checkbox" class="service-checkbox" value="pfEsicPt"> PF / ESIC / PT
+    </label>
+    <label class="staff-checkbox-item">
+      <input type="checkbox" class="service-checkbox" value="bookkeeping"> Book-keeping
+    </label>
+  </div>
+</div>
             <div class="form-section-title"><i class="fa-solid fa-file-invoice-dollar" style="font-size:0.75rem;"></i> Invoice Setup</div>
             <div class="form-row">
               <div class="field">
@@ -1267,7 +1289,29 @@
             </select>
           </div>
         </div>
-
+<div>
+  <div class="form-section-title"><i class="fa-solid fa-list-check" style="font-size:0.75rem;"></i> Services Provided</div>
+  <div class="staff-checkbox-wrap" id="editClientServicesList">
+    <label class="staff-checkbox-item">
+      <input type="checkbox" class="service-checkbox" value="gstr1"> GSTR-1
+    </label>
+    <label class="staff-checkbox-item">
+      <input type="checkbox" class="service-checkbox" value="gstr3b"> GSTR-3B
+    </label>
+    <label class="staff-checkbox-item">
+      <input type="checkbox" class="service-checkbox" value="tdsChallan"> TDS Challan
+    </label>
+    <label class="staff-checkbox-item">
+      <input type="checkbox" class="service-checkbox" value="tdsFiling"> TDS Filing
+    </label>
+    <label class="staff-checkbox-item">
+      <input type="checkbox" class="service-checkbox" value="pfEsicPt"> PF / ESIC / PT
+    </label>
+    <label class="staff-checkbox-item">
+      <input type="checkbox" class="service-checkbox" value="bookkeeping"> Book-keeping
+    </label>
+  </div>
+</div>
         <div class="form-section-title"><i class="fa-solid fa-building-columns" style="font-size:0.75rem;"></i> Statutory Registrations</div>
         <div class="form-row-3">
           <div class="field">
@@ -1890,18 +1934,22 @@
       pt:   (f) => dateOnDay(parseDate(f).getFullYear(), parseDate(f).getMonth() + 1, 18)
     };
 
-    function makeDefaultTasks() {
-      const now = todayISO();
-      return {
-        gstr1:      { label: 'GSTR-1',      dueDate: nextDueFns.gstr1(now),      lastCompleted: '', status: 'pending' },
-        gstr3b:     { label: 'GSTR-3B',     dueDate: nextDueFns.gstr3b(now),     lastCompleted: '', status: 'pending' },
-        tdsChallan: { label: 'TDS Challan', dueDate: nextDueFns.tdsChallan(now), lastCompleted: '', status: 'pending' },
-        tdsFiling:  { label: 'TDS Filing',  dueDate: nextDueFns.tdsFiling(now),  lastCompleted: '', status: 'pending' },
-        esic:       { label: 'ESIC',        dueDate: nextDueFns.esic(now),       lastCompleted: '', status: 'pending' },
-        pf:         { label: 'PF',          dueDate: nextDueFns.pf(now),         lastCompleted: '', status: 'pending' },
-        pt:         { label: 'PT',          dueDate: nextDueFns.pt(now),         lastCompleted: '', status: 'pending' }
-      };
-    }
+    function makeDefaultTasks(services) {
+  const all = services || ['gstr1','gstr3b','tdsChallan','tdsFiling','pfEsicPt','bookkeeping'];
+  const now = todayISO();
+  const defs = {};
+  if (all.includes('gstr1'))      defs.gstr1      = { label: 'GSTR-1',      dueDate: nextDueFns.gstr1(now),      lastCompleted: '', status: 'pending' };
+  if (all.includes('gstr3b'))     defs.gstr3b     = { label: 'GSTR-3B',     dueDate: nextDueFns.gstr3b(now),     lastCompleted: '', status: 'pending' };
+  if (all.includes('tdsChallan')) defs.tdsChallan = { label: 'TDS Challan', dueDate: nextDueFns.tdsChallan(now), lastCompleted: '', status: 'pending' };
+  if (all.includes('tdsFiling'))  defs.tdsFiling  = { label: 'TDS Filing',  dueDate: nextDueFns.tdsFiling(now),  lastCompleted: '', status: 'pending' };
+  if (all.includes('pfEsicPt')) {
+    defs.esic = { label: 'ESIC', dueDate: nextDueFns.esic(now), lastCompleted: '', status: 'pending' };
+    defs.pf   = { label: 'PF',   dueDate: nextDueFns.pf(now),   lastCompleted: '', status: 'pending' };
+    defs.pt   = { label: 'PT',   dueDate: nextDueFns.pt(now),   lastCompleted: '', status: 'pending' };
+  }
+  if (all.includes('bookkeeping')) defs.bookkeeping = { label: 'Book-keeping', dueDate: now, lastCompleted: '', status: 'pending' };
+  return defs;
+}
 
     function getTaskState(task) {
       const d = daysDiff(task.dueDate);
@@ -1935,6 +1983,7 @@
       c.invoiceAmount = Number(c.invoiceAmount || 0);
       c.invoiceMonth  = c.invoiceMonth || currentMonthKey();
       c.assignedTo    = Array.isArray(c.assignedTo)    ? c.assignedTo    : [];
+c.services      = Array.isArray(c.services)      ? c.services      : ['gstr1','gstr3b','tdsChallan','tdsFiling','pfEsicPt','bookkeeping'];
       c.clientUid     = c.clientUid     || '';
       c.clientPortalEmail = c.clientPortalEmail || '';
       const defaults = makeDefaultTasks();
@@ -2066,6 +2115,7 @@
 
       let assignedArray = window.userRole === 'admin' ? getSelectedStaff('addClientStaffList') : [window.currentUserUid];
       const newId = Date.now().toString();
+const selectedServices = Array.from(document.querySelectorAll('#addClientServicesList .service-checkbox:checked')).map(cb => cb.value);
 
       const newClient = ensureClientShape({
         id:            newId,
@@ -2096,7 +2146,8 @@
         invoiceAmount: Number(document.getElementById('invoiceAmount').value || 0),
         invoiceMonth:  currentMonthKey(),
         notes: [], clientNotes: [],
-        tasks: makeDefaultTasks(),
+        services: selectedServices,
+tasks: makeDefaultTasks(selectedServices),
         assignedTo: assignedArray,
         clientUid: '', clientPortalEmail: ''
       });
@@ -2506,6 +2557,8 @@
       document.getElementById('editTanPortalPassword').value  = c.portalPasswords?.tan || '';
       document.getElementById('editPanPortalPassword').value  = c.portalPasswords?.pan || '';
       document.getElementById('editDocuments').value          = '';
+const editServices = document.querySelectorAll('#editClientServicesList .service-checkbox');
+editServices.forEach(cb => { cb.checked = (c.services || []).includes(cb.value); });
       document.getElementById('editNotesNew').value           = '';
 
       if (window.userRole === 'admin') renderStaffCheckboxes('editClientStaffList', c.assignedTo || []);
@@ -2565,6 +2618,7 @@
       c.pf            = document.getElementById('editPf').value.trim();
       c.pt            = document.getElementById('editPt').value.trim();
       c.status        = document.getElementById('editStatus').value;
+c.services = Array.from(document.querySelectorAll('#editClientServicesList .service-checkbox:checked')).map(cb => cb.value);
       c.portalPasswords = {
         gst: document.getElementById('editGstPortalPassword').value.trim(),
         tan: document.getElementById('editTanPortalPassword').value.trim(),
