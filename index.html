@@ -1606,9 +1606,20 @@
     }
 
     function renderClientPortal(c, docId, staffNames = []) {
-      const overdueCount = Object.values(c.tasks).filter(t => getTaskState(t).cls === 'status-overdue').length;
-      const doneCount    = Object.values(c.tasks).filter(t => getTaskState(t).isDone).length;
-      const totalTasks   = Object.keys(c.tasks).length;
+const svc = c.services || [];
+      const visibleTasks = Object.entries(c.tasks).filter(([key]) => {
+        if (key === 'gstr1')       return svc.includes('gstr1');
+        if (key === 'gstr3b')      return svc.includes('gstr3b');
+        if (key === 'tdsChallan')  return svc.includes('tdsChallan');
+        if (key === 'tdsFiling')   return svc.includes('tdsFiling');
+        if (['esic','pf','pt'].includes(key)) return svc.includes('pfEsicPt');
+        if (key === 'bookkeeping') return svc.includes('bookkeeping');
+        return true;
+      }).map(([, t]) => t);
+
+      const totalTasks   = visibleTasks.length;
+      const overdueCount = visibleTasks.filter(t => getTaskState(t).cls === 'tag-overdue').length;
+      const doneCount    = visibleTasks.filter(t => getTaskState(t).isDone).length;
       const fullAddress  = formatAddress(c);
 
       document.getElementById('cpMainContent').innerHTML = `
@@ -1679,22 +1690,45 @@
           </div>
         </div>
 
-        <div class="cp-card">
+      <div class="cp-card">
           <div class="cp-card-title">
             <span class="cp-card-icon cp-icon-amber"><i class="fa-solid fa-calendar-check"></i></span>
             Compliance Status
-            <span style="font-size:0.73rem; color:var(--text-3); font-family:var(--font-body); font-weight:400; margin-left:0.4rem;">(View only)</span>
           </div>
           <div class="cp-task-grid">
-            ${Object.entries(c.tasks).map(([key, t]) => {
-              const st = getTaskState(t);
-              return `<div class="cp-task-item">
-                <div class="cp-task-name">${escHtml(t.label)}</div>
-                <div class="cp-task-date">Due: ${formatDate(t.dueDate)}</div>
-                <span class="tag-pill ${st.cls}">${st.text}</span>
-                ${t.lastCompleted ? `<div style="font-size:0.69rem; color:var(--success); margin-top:0.25rem;"><i class="fa-solid fa-check"></i> Done ${formatDate(t.lastCompleted)}</div>` : ''}
-              </div>`;
-            }).join('')}
+            ${Object.entries(c.tasks)
+              .filter(([key]) => {
+                const svc = c.services || [];
+                if (key === 'gstr1')      return svc.includes('gstr1');
+                if (key === 'gstr3b')     return svc.includes('gstr3b');
+                if (key === 'tdsChallan') return svc.includes('tdsChallan');
+                if (key === 'tdsFiling')  return svc.includes('tdsFiling');
+                if (['esic','pf','pt'].includes(key)) return svc.includes('pfEsicPt');
+                if (key === 'bookkeeping') return svc.includes('bookkeeping');
+                return true;
+              })
+              .map(([key, t]) => {
+                const st = getTaskState(t);
+                const isBookkeeping = key === 'bookkeeping';
+                const actionHtml = isBookkeeping
+                  ? (st.isDone
+                      ? `<div style="font-size:0.69rem; color:var(--success); margin-top:0.4rem;"><i class="fa-solid fa-check"></i> Done ${formatDate(t.lastCompleted)}</div>`
+                      : `<div style="margin-top:0.5rem;">
+                           <input type="date" id="cp-date-${docId}-${key}" value="${todayISO()}" style="width:100%; padding:0.3rem 0.5rem; border-radius:var(--r-sm); border:1px solid var(--border); font-size:0.74rem; margin-bottom:0.3rem;">
+                           <button class="mini-btn mini-btn-success" style="width:100%; justify-content:center;" onclick="cpConfirmTask('${docId}','${key}')">
+                             <i class="fa-solid fa-check"></i> Mark Done
+                           </button>
+                         </div>`)
+                  : (t.lastCompleted
+                      ? `<div style="font-size:0.69rem; color:var(--success); margin-top:0.25rem;"><i class="fa-solid fa-check"></i> Done ${formatDate(t.lastCompleted)}</div>`
+                      : '');
+                return `<div class="cp-task-item">
+                  <div class="cp-task-name">${escHtml(t.label)}</div>
+                  <div class="cp-task-date">Due: ${formatDate(t.dueDate)}</div>
+                  <span class="tag-pill ${st.cls}">${st.text}</span>
+                  ${actionHtml}
+                </div>`;
+              }).join('')}
           </div>
         </div>
 
@@ -1732,7 +1766,26 @@
           <div class="cp-note-ts"><i class="fa-regular fa-clock"></i>${new Date(n.timestamp).toLocaleString('en-IN')}</div>
         </li>`).join('');
     }
-
+window.cpConfirmTask = async function(docId, key) {
+      const dateInput = document.getElementById(`cp-date-${docId}-${key}`)?.value;
+      if (!dateInput) { showToast('Select a valid date.', true); return; }
+      const c = window._cpClientData;
+      if (!c || !c.tasks[key]) return;
+      const t = c.tasks[key];
+      t.lastCompleted = dateInput;
+      t.status = 'done';
+      // For bookkeeping, roll forward by 1 month
+      const next = new Date(dateInput);
+      next.setMonth(next.getMonth() + 1);
+      t.dueDate = next.toISOString().split('T')[0];
+      try {
+        await setDoc(doc(db, "clients", docId), { tasks: c.tasks }, { merge: true });
+        showToast('Bookkeeping marked complete!');
+        renderClientPortal(c, docId, []);
+      } catch (e) {
+        showToast('Error saving.', true);
+      }
+    };
     window.addClientPortalNote = async function(docId) {
       const input = document.getElementById('cpNoteInput');
       if (!input || !input.value.trim()) return;
